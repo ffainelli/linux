@@ -122,7 +122,7 @@ static struct mips_pmu mipspmu;
 #define CNTR_BIT_MASK(n)	(((n) == 64) ? ~0ULL : ((1ULL<<(n))-1))
 
 #ifdef CONFIG_MIPS_PERF_SHARED_TC_COUNTERS
-static DEFINE_RWLOCK(pmuint_rwlock);
+static DEFINE_RAW_SPINLOCK(pmuint_lock);
 
 #if defined(CONFIG_CPU_BMIPS5000)
 #define vpe_id()	(cpu_has_mipsmt_pertccounters ? \
@@ -561,7 +561,7 @@ static void mipspmu_read(struct perf_event *event)
 static void mipspmu_enable(struct pmu *pmu)
 {
 #ifdef CONFIG_MIPS_PERF_SHARED_TC_COUNTERS
-	write_unlock(&pmuint_rwlock);
+	raw_spin_unlock(&pmuint_lock);
 #endif
 	resume_local_counters();
 }
@@ -571,9 +571,9 @@ static void mipspmu_enable(struct pmu *pmu)
  * not be directly accessed across CPUs. Hence if we want to do global
  * control, we need cross CPU calls. on_each_cpu() can help us, but we
  * can not make sure this function is called with interrupts enabled. So
- * here we pause local counters and then grab a rwlock and leave the
+ * here we pause local counters and then grab a lock and leave the
  * counters on other CPUs alone. If any counter interrupt raises while
- * we own the write lock, simply pause local counters on that CPU and
+ * we own the lock, simply pause local counters on that CPU and
  * spin in the handler. Also we know we won't be switched to another
  * CPU after pausing local counters and before grabbing the lock.
  */
@@ -581,7 +581,7 @@ static void mipspmu_disable(struct pmu *pmu)
 {
 	pause_local_counters();
 #ifdef CONFIG_MIPS_PERF_SHARED_TC_COUNTERS
-	write_lock(&pmuint_rwlock);
+	raw_spin_lock(&pmuint_lock);
 #endif
 }
 
@@ -1589,7 +1589,7 @@ static int mipsxx_pmu_handle_shared_irq(void)
 	 */
 	pause_local_counters();
 #ifdef CONFIG_MIPS_PERF_SHARED_TC_COUNTERS
-	read_lock(&pmuint_rwlock);
+	raw_spin_lock(&pmuint_lock);
 #endif
 
 	regs = get_irq_regs();
@@ -1609,7 +1609,7 @@ static int mipsxx_pmu_handle_shared_irq(void)
 	}
 
 #ifdef CONFIG_MIPS_PERF_SHARED_TC_COUNTERS
-	read_unlock(&pmuint_rwlock);
+	raw_spin_unlock(&pmuint_lock);
 #endif
 	resume_local_counters();
 
