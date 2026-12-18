@@ -490,6 +490,7 @@ asmlinkage void do_be(struct pt_regs *regs)
 		       SIGBUS) == NOTIFY_STOP)
 		goto out;
 
+	local_irq_enable();
 	die_if_kernel("Oops", regs);
 	force_sig(SIGBUS);
 
