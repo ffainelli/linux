@@ -248,7 +248,7 @@ static irqreturn_t i8259_interrupt(int irq, void *dev_id)
 	isairq = i8259_irq();
 	if (unlikely(isairq <= I8259A_IRQ_BASE))
 		return IRQ_NONE;
-	generic_handle_irq(isairq);
+	generic_handle_irq_safe(isairq);
 	return IRQ_HANDLED;
 }
 
