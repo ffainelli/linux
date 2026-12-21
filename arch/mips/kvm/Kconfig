@@ -23,6 +23,7 @@ config KVM
 	select KVM_COMMON
 	select KVM_GENERIC_DIRTYLOG_READ_PROTECT
 	select KVM_GENERIC_HARDWARE_ENABLING
+	select VIRT_XFER_TO_GUEST_WORK
 	help
 	  Support for hosting Guest kernels.
 

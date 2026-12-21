@@ -419,6 +419,34 @@ static int noinstr kvm_mips_vcpu_enter_exit(struct kvm_vcpu *vcpu)
 	return ret;
 }
 
+/*
+ * Handle the work pending before (re-)entering the guest: rescheduling,
+ * signals, task_work such as expired POSIX CPU timers, etc.
+ *
+ * Must be called with interrupts disabled, and returns with interrupts
+ * disabled. They are enabled while handling the work.
+ *
+ * Return: 0 if the guest can be entered, -EINTR if we must exit to userspace
+ * (vcpu->run->exit_reason is then set to KVM_EXIT_INTR).
+ */
+static int kvm_mips_handle_guest_work(struct kvm_vcpu *vcpu)
+{
+	int r = 0;
+
+	xfer_to_guest_mode_prepare();
+
+	while (xfer_to_guest_mode_work_pending()) {
+		local_irq_enable();
+		r = kvm_xfer_to_guest_mode_handle_work(vcpu);
+		local_irq_disable();
+		if (r)
+			break;
+		xfer_to_guest_mode_prepare();
+	}
+
+	return r;
+}
+
 int kvm_arch_vcpu_ioctl_run(struct kvm_vcpu *vcpu)
 {
 	int r = -EINTR;
@@ -439,6 +467,13 @@ int kvm_arch_vcpu_ioctl_run(struct kvm_vcpu *vcpu)
 	lose_fpu(1);
 
 	local_irq_disable();
+
+	r = kvm_mips_handle_guest_work(vcpu);
+	if (r) {
+		local_irq_enable();
+		goto out;
+	}
+
 	guest_timing_enter_irqoff();
 	trace_kvm_enter(vcpu);
 
@@ -1304,21 +1339,23 @@ static int __kvm_mips_handle_exit(struct kvm_vcpu *vcpu)
 
 	local_irq_disable();
 
+	if (!(ret & RESUME_HOST)) {
+		/*
+		 * Only handle pending work if not already exiting to userspace.
+		 * This must happen before the hard timer is acquired, as it may
+		 * enable interrupts and schedule.
+		 */
+		if (kvm_mips_handle_guest_work(vcpu)) {
+			ret = (-EINTR << 2) | RESUME_HOST;
+			trace_kvm_exit(vcpu, KVM_TRACE_EXIT_SIGNAL);
+		}
+	}
+
 	if (ret == RESUME_GUEST)
 		kvm_vz_acquire_htimer(vcpu);
 
 	if (er == EMULATE_DONE && !(ret & RESUME_HOST))
 		kvm_mips_deliver_interrupts(vcpu, cause);
-
-	if (!(ret & RESUME_HOST)) {
-		/* Only check for signals if not already exiting to userspace */
-		if (signal_pending(current)) {
-			run->exit_reason = KVM_EXIT_INTR;
-			ret = (-EINTR << 2) | RESUME_HOST;
-			++vcpu->stat.signal_exits;
-			trace_kvm_exit(vcpu, KVM_TRACE_EXIT_SIGNAL);
-		}
-	}
 
 	if (ret == RESUME_GUEST) {
 		trace_kvm_reenter(vcpu);
