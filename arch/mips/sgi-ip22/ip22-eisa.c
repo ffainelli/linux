@@ -131,7 +131,8 @@ int __init ip22_eisa_init(void)
 
 	init_i8259_irqs();
 
-	if (request_irq(SGI_EISA_IRQ, ip22_eisa_intr, 0, "EISA", NULL))
+	if (request_irq(SGI_EISA_IRQ, ip22_eisa_intr, IRQF_NO_THREAD, "EISA",
+			NULL))
 		pr_err("Failed to request irq %d (EISA)\n", SGI_EISA_IRQ);
 
 	EISA_bus = 1;
