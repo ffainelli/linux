@@ -12,7 +12,7 @@
 #include <linux/export.h>
 #include <linux/kernel.h>
 #include <linux/memblock.h>
-#include <linux/spinlock.h>
+#include <linux/irqflags.h>
 
 #include <asm/io.h>
 #include <asm/bootinfo.h>
@@ -177,14 +177,13 @@ void __init prom_cleanup(void)
 {
 	u32 mconfig1;
 	unsigned long flags;
-	spinlock_t lock;
 
 	/*
 	 * because ARCS accesses memory uncached we wait until ARCS
 	 * isn't needed any longer, before we switch from slow to
 	 * normal mode
 	 */
-	spin_lock_irqsave(&lock, flags);
+	local_irq_save(flags);
 	mconfig1 = sgimc->mconfig1;
 	/* map ECC register */
 	sgimc->mconfig1 = (mconfig1 & 0xffff0000) | 0x2060;
@@ -198,6 +197,6 @@ void __init prom_cleanup(void)
 	/* restore old config */
 	sgimc->mconfig1 = mconfig1;
 	iob();
-	spin_unlock_irqrestore(&lock, flags);
+	local_irq_restore(flags);
 }
 #endif
