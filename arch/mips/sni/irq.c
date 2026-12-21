@@ -35,7 +35,8 @@ irqreturn_t sni_isa_irq_handler(int dummy, void *p)
 	if (unlikely(irq < 0))
 		return IRQ_NONE;
 
-	generic_handle_irq(irq);
+	/* Force-threaded on A20R, see sni_a20r_irq_init() */
+	generic_handle_irq_safe(irq);
 	return IRQ_HANDLED;
 }
 
