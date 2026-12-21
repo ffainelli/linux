@@ -808,6 +808,7 @@ void kvm_loongson_clear_guest_ftlb(void);
 bool kvm_mips_flush_gpa_pt(struct kvm *kvm, gfn_t start_gfn, gfn_t end_gfn);
 int kvm_mips_mkclean_gpa_pt(struct kvm *kvm, gfn_t start_gfn, gfn_t end_gfn);
 pgd_t *kvm_pgd_alloc(void);
+void kvm_pgd_free(pgd_t *pgd);
 void kvm_mmu_free_memory_caches(struct kvm_vcpu *vcpu);
 
 /* Emulation */

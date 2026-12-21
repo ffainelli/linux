@@ -88,6 +88,15 @@ pgd_t *kvm_pgd_alloc(void)
 }
 
 /**
+ * kvm_pgd_free() - Free a KVM GPA page directory.
+ * @pgd:	Page directory allocated by kvm_pgd_alloc().
+ */
+void kvm_pgd_free(pgd_t *pgd)
+{
+	free_pages((unsigned long)pgd, PGD_TABLE_ORDER);
+}
+
+/**
  * kvm_mips_walk_pgd() - Walk page table with optional allocation.
  * @pgd:	Page directory pointer.
  * @addr:	Address to index page table using.
@@ -147,6 +156,25 @@ static pte_t *kvm_mips_pte_for_gpa(struct kvm *kvm,
 }
 
 /*
+ * GPA page tables are plain pages from the MMU memory cache, not constructed
+ * with pagetable_*_ctor(), so free them with free_page() rather than the
+ * generic {pte,pmd,pud}_free() helpers, which run pagetable_dtor().
+ */
+static void kvm_mips_free_pmd(pmd_t *pmd)
+{
+#ifndef __PAGETABLE_PMD_FOLDED
+	free_page((unsigned long)pmd);
+#endif
+}
+
+static void kvm_mips_free_pud(pud_t *pud)
+{
+#ifndef __PAGETABLE_PUD_FOLDED
+	free_page((unsigned long)pud);
+#endif
+}
+
+/*
  * kvm_mips_flush_gpa_{pte,pmd,pud,pgd,pt}.
  * Flush a range of guest physical address space from the VM's GPA page tables.
  */
@@ -188,7 +216,7 @@ static bool kvm_mips_flush_gpa_pmd(pmd_t *pmd, unsigned long start_gpa,
 
 		if (kvm_mips_flush_gpa_pte(pte, start_gpa, end)) {
 			pmd_clear(pmd + i);
-			pte_free_kernel(NULL, pte);
+			free_page((unsigned long)pte);
 		} else {
 			safe_to_remove = false;
 		}
@@ -216,7 +244,7 @@ static bool kvm_mips_flush_gpa_pud(pud_t *pud, unsigned long start_gpa,
 
 		if (kvm_mips_flush_gpa_pmd(pmd, start_gpa, end)) {
 			pud_clear(pud + i);
-			pmd_free(NULL, pmd);
+			kvm_mips_free_pmd(pmd);
 		} else {
 			safe_to_remove = false;
 		}
@@ -246,7 +274,7 @@ static bool kvm_mips_flush_gpa_pgd(pgd_t *pgd, unsigned long start_gpa,
 
 		if (kvm_mips_flush_gpa_pud(pud, start_gpa, end)) {
 			pgd_clear(pgd + i);
-			pud_free(NULL, pud);
+			kvm_mips_free_pud(pud);
 		} else {
 			safe_to_remove = false;
 		}
