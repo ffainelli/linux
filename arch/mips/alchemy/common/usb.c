@@ -14,7 +14,7 @@
 #include <linux/export.h>
 #include <linux/init.h>
 #include <linux/io.h>
-#include <linux/spinlock.h>
+#include <linux/mutex.h>
 #include <linux/syscore_ops.h>
 #include <asm/cpu.h>
 #include <asm/mach-au1x00/au1000.h>
@@ -93,7 +93,7 @@
 #define USB_INTEN_OHCI1			0x02
 #define USB_INTEN_OHCI0			0x01
 
-static DEFINE_SPINLOCK(alchemy_usb_lock);
+static DEFINE_MUTEX(alchemy_usb_lock);
 
 static inline void __au1300_usb_phyctl(void __iomem *base, int enable)
 {
@@ -477,10 +477,9 @@ static inline int au1000_usb_control(int block, int enable, unsigned long rb,
  */
 int alchemy_usb_control(int block, int enable)
 {
-	unsigned long flags;
 	int ret;
 
-	spin_lock_irqsave(&alchemy_usb_lock, flags);
+	guard(mutex)(&alchemy_usb_lock);
 	switch (alchemy_get_cputype()) {
 	case ALCHEMY_CPU_AU1000:
 	case ALCHEMY_CPU_AU1500:
@@ -501,7 +500,6 @@ int alchemy_usb_control(int block, int enable)
 	default:
 		ret = -ENODEV;
 	}
-	spin_unlock_irqrestore(&alchemy_usb_lock, flags);
 	return ret;
 }
 EXPORT_SYMBOL_GPL(alchemy_usb_control);
