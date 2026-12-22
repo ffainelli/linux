@@ -10,6 +10,7 @@
 #include <linux/irqchip/chained_irq.h>
 #include <linux/mfd/ingenic-tcu.h>
 #include <linux/mfd/syscon.h>
+#include <linux/of_address.h>
 #include <linux/of_irq.h>
 #include <linux/regmap.h>
 
@@ -82,6 +83,44 @@ static void ingenic_tcu_gc_mask_disable_reg_and_ack(struct irq_data *d)
 	regmap_write(map, ct->regs.disable, mask);
 }
 
+/*
+ * The irqchip is the first TCU user. Publish one regmap for the IRQ,
+ * timer and clock drivers before they look it up through syscon.
+ * The cascade and clock event paths must be able to use it in hard IRQs.
+ */
+static struct regmap *__init ingenic_tcu_init_regmap(struct device_node *np)
+{
+	static const struct regmap_config config = {
+		.reg_bits = 32,
+		.val_bits = 32,
+		.reg_stride = 4,
+		.max_register = TCU_REG_OST_CNTHBUF,
+		.use_raw_spinlock = true,
+	};
+	void __iomem *base;
+	struct regmap *map;
+	int ret;
+
+	base = of_iomap(np, 0);
+	if (!base)
+		return ERR_PTR(-ENOMEM);
+
+	map = regmap_init_mmio(NULL, base, &config);
+	if (IS_ERR(map)) {
+		iounmap(base);
+		return map;
+	}
+
+	ret = of_syscon_register_regmap(np, map);
+	if (ret) {
+		regmap_exit(map);
+		iounmap(base);
+		return ERR_PTR(ret);
+	}
+
+	return map;
+}
+
 static int __init ingenic_tcu_irq_init(struct device_node *np,
 				       struct device_node *parent)
 {
@@ -92,7 +131,7 @@ static int __init ingenic_tcu_irq_init(struct device_node *np,
 	unsigned int i;
 	int ret, irqs;
 
-	map = device_node_to_regmap(np);
+	map = ingenic_tcu_init_regmap(np);
 	if (IS_ERR(map))
 		return PTR_ERR(map);
 
