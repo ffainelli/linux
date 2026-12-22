@@ -48,6 +48,15 @@ asmlinkage void plat_irq_dispatch(void)
 void __init arch_init_irq(void)
 {
 	mips_cpu_irq_init();
+
+	/*
+	 * IP3 through IP5 are wired directly to level-triggered devices.
+	 * Keep them masked until a threaded handler has cleared the source.
+	 */
+	irq_set_handler(ETH0_IRQ, handle_level_irq);
+	irq_set_handler(ETH1_IRQ, handle_level_irq);
+	irq_set_handler(SERIAL_IRQ, handle_level_irq);
+
 	gt641xx_irq_init();
 	init_i8259_irqs();
 
