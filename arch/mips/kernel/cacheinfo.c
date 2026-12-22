@@ -19,7 +19,7 @@ do {								\
 
 int init_cache_level(unsigned int cpu)
 {
-	struct cpuinfo_mips *c = &current_cpu_data;
+	struct cpuinfo_mips *c = &cpu_data[cpu];
 	struct cpu_cacheinfo *this_cpu_ci = get_cpu_cacheinfo(cpu);
 	int levels = 0, leaves = 0;
 
@@ -76,7 +76,7 @@ static void fill_cpumask_cluster(int cpu, cpumask_t *cpu_map)
 
 int populate_cache_leaves(unsigned int cpu)
 {
-	struct cpuinfo_mips *c = &current_cpu_data;
+	struct cpuinfo_mips *c = &cpu_data[cpu];
 	struct cpu_cacheinfo *this_cpu_ci = get_cpu_cacheinfo(cpu);
 	struct cacheinfo *this_leaf = this_cpu_ci->info_list;
 	int level = 1;
