@@ -111,12 +111,13 @@ void local_flush_tlb_range(struct vm_area_struct *vma, unsigned long start,
 	unsigned long end)
 {
 	struct mm_struct *mm = vma->vm_mm;
-	int cpu = smp_processor_id();
+	int cpu;
 
+	guard(irqsave)();
+	cpu = smp_processor_id();
 	if (cpu_context(cpu, mm) != 0) {
-		unsigned long size, flags;
+		unsigned long size;
 
-		local_irq_save(flags);
 		start = round_down(start, PAGE_SIZE << 1);
 		end = round_up(end, PAGE_SIZE << 1);
 		size = (end - start) >> (PAGE_SHIFT + 1);
@@ -163,7 +164,6 @@ void local_flush_tlb_range(struct vm_area_struct *vma, unsigned long start,
 			drop_mmu_context(mm);
 		}
 		flush_micro_tlb();
-		local_irq_restore(flags);
 	}
 }
 
@@ -214,15 +214,15 @@ void local_flush_tlb_kernel_range(unsigned long start, unsigned long end)
 
 void local_flush_tlb_page(struct vm_area_struct *vma, unsigned long page)
 {
-	int cpu = smp_processor_id();
+	int cpu;
 
+	guard(irqsave)();
+	cpu = smp_processor_id();
 	if (cpu_context(cpu, vma->vm_mm) != 0) {
-		unsigned long old_mmid;
-		unsigned long flags, old_entryhi;
+		unsigned long old_mmid, old_entryhi;
 		int idx;
 
 		page &= (PAGE_MASK << 1);
-		local_irq_save(flags);
 		old_entryhi = read_c0_entryhi();
 		htw_stop();
 		if (cpu_has_mmid) {
@@ -252,7 +252,6 @@ void local_flush_tlb_page(struct vm_area_struct *vma, unsigned long page)
 			write_c0_memorymapid(old_mmid);
 		htw_start();
 		flush_micro_tlb_vm(vma);
-		local_irq_restore(flags);
 	}
 }
 
